@@ -42,7 +42,7 @@ Requisitos: Docker con Docker Compose.
    ADMIN_PASSWORD=cambiar-esto
    ```
 
-   `DB_URL` se usa para correr la API desde el IDE; dentro de Compose se reemplaza por el host `db`. Si el puerto 5432 ya está ocupado en tu máquina, agregá `DB_PORT=5434` (o el que tengas libre) y usá ese puerto en `DB_URL`.
+   `DB_URL` se usa para correr la API desde el IDE; dentro de Compose se reemplaza por el host `db`. Postgres se publica solo en `127.0.0.1`, así que es accesible desde tu máquina pero no desde la red. Si el puerto 5432 ya está ocupado en tu máquina, agregá `DB_PORT=5434` (o el que tengas libre) y usá ese puerto en `DB_URL`.
 
 2. Levantá la API y la base:
 

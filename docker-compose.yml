@@ -6,17 +6,20 @@ services:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      # Solo en loopback: la base no queda expuesta a la red
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Por TCP: el socket local responde durante el arranque inicial, antes de que la base acepte conexiones de red
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   api:
     build: .
+    restart: on-failure
     # Compose toma los valores del .env (o del entorno) y se los pasa a la API
     environment:
       # Dentro de la red de Compose la base se llama "db", no "localhost"
