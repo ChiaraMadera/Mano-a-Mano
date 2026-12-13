@@ -11,7 +11,7 @@ import java.lang.annotation.Target;
  * Limita el largo en bytes UTF-8 de un texto. BCrypt solo admite 72 bytes, y una contraseña de
  * 72 caracteres o menos con letras acentuadas puede superarlos. {@code null} se considera válido.
  */
-@Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
+@Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT, ElementType.ANNOTATION_TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = MaximoBytesValidator.class)
 public @interface MaximoBytes {

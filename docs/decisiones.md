@@ -43,3 +43,45 @@ Registro de las decisiones de diseño del proyecto y su motivo. Una decisión nu
 **Decisión:** email, código de invitación, membresía y pronóstico por partido tienen constraints `UNIQUE` en PostgreSQL. El comodín por ronda se valida en el service con bloqueo de filas.
 
 **Motivo:** una validación solo en el service no frena dos pedidos concurrentes.
+
+## D07 — Regla de contraseñas "8+ con letra y número"
+
+**Decisión:** la contraseña tiene entre 8 y 72 caracteres, al menos una letra y al menos un número, y como máximo 72 bytes en UTF-8. Los caracteres se cuentan en code points, así un emoji vale uno. La regla se define una sola vez, en la anotación `@PasswordSegura`, y la usan el registro y el administrador inicial.
+
+**Motivo:** BCrypt solo usa los primeros 72 bytes, y una contraseña de 72 caracteres o menos con letras acentuadas puede superarlos. `@Size` cuenta unidades UTF-16: con 3 emoji, 5 caracteres visibles pasaban el mínimo de 8.
+
+## D08 — Qué devuelven el registro y el login
+
+**Decisión:** `POST /auth/register` devuelve solo el usuario creado (`id`, `nombre`, `email`, `rol`), sin token. `POST /auth/login` devuelve el token, su tipo (`Bearer`), el instante en que expira y el usuario.
+
+**Motivo:** el cliente sabe hasta cuándo vale el token y muestra los datos del usuario sin otra llamada. Para operar después de registrarse hay que hacer login.
+
+## D09 — Email normalizado
+
+**Decisión:** el email se guarda y se busca sin espacios en los extremos y en minúsculas, en el registro, el login y el administrador inicial.
+
+**Motivo:** la constraint `UNIQUE` de PostgreSQL distingue mayúsculas; sin normalizar, `Ana@Mail.com` y `ana@mail.com` serían dos usuarios.
+
+## D10 — El mismo 401 para email inexistente y contraseña incorrecta
+
+**Decisión:** los dos casos responden `401 CREDENCIALES_INVALIDAS` con el mensaje "Email o contraseña incorrectos". Con un email inexistente igual se compara la contraseña contra un hash BCrypt ficticio.
+
+**Motivo:** ni el mensaje ni el tiempo de respuesta revelan qué emails están registrados.
+
+## D11 — `JWT_SECRET` validado al arrancar
+
+**Decisión:** `JWT_SECRET` es un texto Base64 que decodificado tiene al menos 32 bytes, la clave mínima de HS256. Si falta, no es Base64 o es corto, la aplicación no arranca y el mensaje dice cómo generarlo (`openssl rand -base64 32`). `JWT_EXPIRATION` es una duración ISO 8601 positiva, por defecto `PT2H`.
+
+**Motivo:** un secreto débil o mal cargado se detecta al desplegar y no cuando falla el primer login.
+
+## D12 — El administrador inicial falla rápido
+
+**Decisión:** si `ADMIN_EMAIL` o `ADMIN_PASSWORD` faltan, el email no es válido o la contraseña no cumple D07, la aplicación no arranca y el mensaje nombra la variable a corregir, sin mostrar la contraseña. Si ya existe un usuario con ese email, no se toca: ni su contraseña ni su rol. Si otra instancia lo crea al mismo tiempo, la violación de `uk_usuario_email` se toma como "ya existe".
+
+**Motivo:** un administrador con una contraseña débil, o una API arrancada sin administrador, se descubre tarde. Las variables se validan al crear el bean y no con `@Validated`, porque el reporte de Spring Boot de una propiedad inválida muestra el valor rechazado.
+
+## D13 — `UsuarioDetailsService` solo para quitar el usuario en memoria
+
+**Decisión:** existe un `UserDetailsService` que lee la tabla `usuario`, pero las requests se autentican con el JWT en un filtro propio y el login lo resuelve `AuthService`.
+
+**Motivo:** sin ese bean, Spring Boot crea un usuario en memoria y loguea "Using generated security password" en cada arranque.

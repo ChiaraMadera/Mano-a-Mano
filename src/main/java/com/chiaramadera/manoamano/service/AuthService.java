@@ -12,7 +12,6 @@ import com.chiaramadera.manoamano.model.Usuario;
 import com.chiaramadera.manoamano.repository.UsuarioRepository;
 import com.chiaramadera.manoamano.security.JwtService;
 import com.chiaramadera.manoamano.security.TokenEmitido;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,9 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
-
-    /** Constraint UNIQUE de V1 sobre {@code usuario.email}. */
-    private static final String RESTRICCION_EMAIL_UNICO = "uk_usuario_email";
 
     private final UsuarioRepository usuarioRepository;
 
@@ -93,23 +89,10 @@ public class AuthService {
             return usuarioMapper.aRespuesta(usuarioRepository.saveAndFlush(usuario));
         } catch (DataIntegrityViolationException ex) {
             // Otro pedido registró el mismo email entre la verificación y el INSERT
-            if (violaRestriccion(ex, RESTRICCION_EMAIL_UNICO)) {
+            if (Restricciones.viola(ex, Restricciones.UK_USUARIO_EMAIL)) {
                 throw new NegocioException(ErrorNegocio.EMAIL_DUPLICADO, ex);
             }
             throw ex;
         }
-    }
-
-    private static boolean violaRestriccion(Throwable ex, String restriccion) {
-        for (Throwable causa = ex; causa != null; causa = causa.getCause()) {
-            if (causa instanceof ConstraintViolationException violacion
-                    && restriccion.equalsIgnoreCase(violacion.getConstraintName())) {
-                return true;
-            }
-            if (causa.getCause() == causa) {
-                return false;
-            }
-        }
-        return false;
     }
 }

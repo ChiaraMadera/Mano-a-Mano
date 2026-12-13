@@ -28,6 +28,49 @@ La API expone 19 endpoints bajo `/api/v1`. Los de `/admin` exigen el rol ADMIN, 
 
 ## Ejemplos
 
+### Registrarse
+
+`POST /api/v1/auth/register`
+
+```json
+{ "nombre": "Ana", "email": "ana@mail.com", "password": "secreta123" }
+```
+
+- `nombre`: obligatorio, hasta 100 caracteres.
+- `email`: obligatorio, con formato válido y hasta 255 caracteres. Se guarda sin espacios en los extremos y en minúsculas, así `Ana@Mail.com` y `ana@mail.com` son el mismo usuario.
+- `password`: obligatoria, entre 8 y 72 caracteres, con al menos una letra y un número, y como máximo 72 bytes en UTF-8 (el límite de BCrypt). Los caracteres se cuentan en code points: un emoji vale uno.
+
+Responde `201` con el usuario creado, siempre con rol `USER`. Nunca devuelve la contraseña ni su hash:
+
+```json
+{ "id": 1, "nombre": "Ana", "email": "ana@mail.com", "rol": "USER" }
+```
+
+Un email ya registrado devuelve `409 EMAIL_DUPLICADO`, y un dato inválido `400 DATOS_INVALIDOS`.
+
+### Iniciar sesión
+
+`POST /api/v1/auth/login`
+
+```json
+{ "email": "ana@mail.com", "password": "secreta123" }
+```
+
+El email se normaliza igual que en el registro. Responde `200` con el token, su tipo, el instante en que expira (ISO 8601 en UTC) y el usuario:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "tipo": "Bearer",
+  "expiraEn": "2026-12-09T17:30:00Z",
+  "usuario": { "id": 1, "nombre": "Ana", "email": "ana@mail.com", "rol": "USER" }
+}
+```
+
+El token es un JWT firmado con HS256: `sub` es el id del usuario y el claim `rol` su rol. Dura lo que indique `JWT_EXPIRATION` (por defecto 2 horas). Se envía en el header `Authorization: Bearer <token>`.
+
+Un email inexistente o una contraseña incorrecta devuelven `401 CREDENCIALES_INVALIDAS` con el mismo mensaje, para no revelar qué emails están registrados. Un email o una contraseña en blanco devuelven `400 DATOS_INVALIDOS`.
+
 ### Crear un grupo
 
 `POST /api/v1/grupos`
@@ -82,7 +125,7 @@ La API expone 19 endpoints bajo `/api/v1`. Los de `/admin` exigen el rol ADMIN, 
 | Código | Cuándo |
 | --- | --- |
 | 400 | Datos de entrada inválidos (Bean Validation) |
-| 401 | Falta el token o es inválido |
+| 401 | Credenciales incorrectas en el login, o falta el token o es inválido |
 | 403 | El rol o la pertenencia al grupo no alcanzan |
 | 404 | El recurso no existe, incluido un código de invitación inexistente |
 | 409 | Duplicado: email registrado, pronóstico existente o miembro repetido |
@@ -100,10 +143,17 @@ Todos los errores devuelven el mismo formato, generado por un `@RestControllerAd
 }
 ```
 
+Las rutas públicas (`/auth/**`, Swagger UI y `/v3/api-docs/**`) ignoran un header `Authorization` inválido en vez de responder 401. En una ruta protegida, un header que no empieza con `Bearer ` cuenta como falta de token.
+
 ### Catálogo de errores de negocio
 
 | `error` | Código | Mensaje | Regla |
 | --- | --- | --- | --- |
+| `DATOS_INVALIDOS` | 400 | Un `campo: motivo` por cada error, separados por `; ` y ordenados por campo; por ejemplo `password: debe tener al menos una letra y un número` | RF01, RF02 |
+| `CREDENCIALES_INVALIDAS` | 401 | Email o contraseña incorrectos | RF02, HU01 |
+| `NO_AUTENTICADO` | 401 | Falta el token de autenticación | RNF01 |
+| `TOKEN_INVALIDO` | 401 | El token es inválido o expiró | RNF01 |
+| `ACCESO_DENEGADO` | 403 | No tenés permiso para realizar esta acción | RNF02 |
 | `EMAIL_DUPLICADO` | 409 | El email ya está registrado | HU01 |
 | `MIEMBRO_DUPLICADO` | 409 | Ya sos miembro de este grupo | RN10 |
 | `PRONOSTICO_DUPLICADO` | 409 | Ya pronosticaste este partido; usá PUT para modificarlo | RN06 |

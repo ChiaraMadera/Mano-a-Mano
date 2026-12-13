@@ -42,6 +42,9 @@ class AuthControllerRegistroTest {
 
     private static final String PASSWORD_VALIDA = "secreta123";
 
+    /** U+1F600, fuera del plano básico: 1 code point pero 2 unidades UTF-16. */
+    private static final String EMOJI = "\uD83D\uDE00";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -142,6 +145,16 @@ class AuthControllerRegistroTest {
     }
 
     @Test
+    void unaPasswordDe8CodePointsConEmojiEsValida() throws Exception {
+        String password = "abc123" + EMOJI + EMOJI;
+
+        registrar("Ana", "ana@mail.com", password).andExpect(status().isCreated());
+
+        Usuario guardado = usuarioRepository.findByEmail("ana@mail.com").orElseThrow();
+        assertThat(passwordEncoder.matches(password, guardado.getPasswordHash())).isTrue();
+    }
+
+    @Test
     void unaPasswordDe72CaracteresEsValida() throws Exception {
         String password = "a".repeat(71) + "1";
 
@@ -159,6 +172,8 @@ class AuthControllerRegistroTest {
                 Arguments.of("73 caracteres", "a".repeat(72) + "1"),
                 // 37 caracteres pero 73 bytes en UTF-8: BCrypt solo admite 72 bytes
                 Arguments.of("más de 72 bytes", "ñ".repeat(36) + "1"),
+                // R3-001: 5 caracteres visibles que con @Size (unidades UTF-16) contaban 8
+                Arguments.of("5 caracteres con 3 emoji", "a1" + EMOJI + EMOJI + EMOJI),
                 Arguments.of("vacía", ""));
     }
 

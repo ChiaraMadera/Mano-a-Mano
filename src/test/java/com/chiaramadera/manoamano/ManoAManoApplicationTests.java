@@ -17,7 +17,12 @@ class ManoAManoApplicationTests {
 
     @Test
     void flywayAplicaLaMigracionInicial() {
-        Integer usuarios = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM usuario", Integer.class);
-        assertThat(usuarios).isZero();
+        // La tabla ya no arranca vacía: el arranque crea el administrador inicial (S5)
+        Integer migraciones = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE version = '1' AND success", Integer.class);
+        assertThat(migraciones).isEqualTo(1);
+        Integer tablas = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'usuario'", Integer.class);
+        assertThat(tablas).isEqualTo(1);
     }
 }
