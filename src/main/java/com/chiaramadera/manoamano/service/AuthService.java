@@ -31,8 +31,8 @@ public class AuthService {
 
     private final JwtService jwtService;
 
-    /** Se calcula en el primer login con un email inexistente, no al arrancar. */
-    private volatile String hashFicticio;
+    /** Se calcula una sola vez al construir el servicio, no en el primer pedido. */
+    private final String hashFicticio;
 
     public AuthService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
             UsuarioMapper usuarioMapper, JwtService jwtService) {
@@ -40,6 +40,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.usuarioMapper = usuarioMapper;
         this.jwtService = jwtService;
+        this.hashFicticio = passwordEncoder.encode(PASSWORD_FICTICIA);
     }
 
     /**
@@ -48,12 +49,13 @@ public class AuthService {
      * @throws NegocioException {@link ErrorNegocio#CREDENCIALES_INVALIDAS} si el email no existe o la
      *                          contraseña no coincide, con el mismo mensaje en los dos casos
      */
-    @Transactional(readOnly = true)
+    // Sin @Transactional: la búsqueda termina y libera la conexión antes de la comparación BCrypt,
+    // que es lenta a propósito y no debe retener una conexión del pool.
     public LoginResponse login(LoginRequest pedido) {
         Usuario usuario = usuarioRepository.findByEmail(Usuario.normalizarEmail(pedido.email())).orElse(null);
         if (usuario == null) {
             // Compara igual contra un hash BCrypt para que el tiempo de respuesta no revele si el email existe
-            passwordEncoder.matches(pedido.password(), hashFicticio());
+            passwordEncoder.matches(pedido.password(), hashFicticio);
             throw new NegocioException(ErrorNegocio.CREDENCIALES_INVALIDAS);
         }
         if (!passwordEncoder.matches(pedido.password(), usuario.getPasswordHash())) {
@@ -61,15 +63,6 @@ public class AuthService {
         }
         TokenEmitido emitido = jwtService.emitir(usuario.getId(), usuario.getRol());
         return LoginResponse.bearer(emitido.token(), emitido.expiraEn(), usuarioMapper.aRespuesta(usuario));
-    }
-
-    private String hashFicticio() {
-        String hash = hashFicticio;
-        if (hash == null) {
-            hash = passwordEncoder.encode(PASSWORD_FICTICIA);
-            hashFicticio = hash;
-        }
-        return hash;
     }
 
     /**

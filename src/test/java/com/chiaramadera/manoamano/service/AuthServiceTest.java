@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.chiaramadera.manoamano.dto.LoginRequest;
@@ -49,6 +53,8 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
+        // El constructor calcula el hash ficticio (S7 b)
+        lenient().when(passwordEncoder.encode(anyString())).thenReturn("hash-ficticio");
         authService = new AuthService(usuarioRepository, passwordEncoder, new UsuarioMapper(), jwtService);
     }
 
@@ -82,9 +88,29 @@ class AuthServiceTest {
     }
 
     @Test
+    void elHashFicticioSeCalculaUnaSolaVezAlConstruirElServicio() {
+        // Sin ningún login: el hash ya se calculó en el constructor
+        verify(passwordEncoder).encode(anyString());
+        verifyNoMoreInteractions(passwordEncoder);
+    }
+
+    @Test
+    void elPrimerLoginConEmailInexistenteSoloComparaYNoCalculaElHash() {
+        when(usuarioRepository.findByEmail("beto@mail.com")).thenReturn(Optional.empty());
+        clearInvocations(passwordEncoder);
+
+        for (int intento = 0; intento < 2; intento++) {
+            assertThatThrownBy(() -> authService.login(new LoginRequest("beto@mail.com", "secreta123")))
+                    .isInstanceOf(NegocioException.class);
+        }
+
+        verify(passwordEncoder, times(2)).matches("secreta123", "hash-ficticio");
+        verifyNoMoreInteractions(passwordEncoder);
+    }
+
+    @Test
     void loginConEmailInexistenteComparaContraUnHashFicticioYLanzaElMismoError() {
         when(usuarioRepository.findByEmail("beto@mail.com")).thenReturn(Optional.empty());
-        when(passwordEncoder.encode(anyString())).thenReturn("hash-ficticio");
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("beto@mail.com", "secreta123")))
                 .isInstanceOf(NegocioException.class)
@@ -123,7 +149,7 @@ class AuthServiceTest {
                 .extracting(ex -> ((NegocioException) ex).getError())
                 .isEqualTo(ErrorNegocio.EMAIL_DUPLICADO);
 
-        verify(passwordEncoder, never()).encode(anyString());
+        verify(passwordEncoder, never()).encode("secreta123");
         verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
