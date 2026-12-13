@@ -147,6 +147,19 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void unErrorDeNegocioDevuelveSuStatusCodigoYMensajeDelCatalogo() throws Exception {
+        mockMvc.perform(get("/prueba/negocio"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("EMAIL_DUPLICADO"))
+                .andExpect(jsonPath("$.mensaje").value("El email ya está registrado"))
+                .andExpect(jsonPath("$.timestamp").value(notNullValue()))
+                .andExpect(jsonPath("$.path").value("/prueba/negocio"));
+
+        assertThat(eventos.list).noneMatch(evento -> evento.getLevel() == Level.ERROR);
+    }
+
+    @Test
     void errorInesperadoDevuelve500SinExponerElDetalle() throws Exception {
         mockMvc.perform(get("/prueba/falla"))
                 .andExpect(status().isInternalServerError())
@@ -266,6 +279,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/prueba/prohibido")
         String prohibido() {
             throw new AccessDeniedException("sin permiso");
+        }
+
+        @GetMapping("/prueba/negocio")
+        String negocio() {
+            throw new NegocioException(ErrorNegocio.EMAIL_DUPLICADO);
         }
 
         @GetMapping("/prueba/falla")

@@ -39,6 +39,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             .comparing(FieldError::getField)
             .thenComparing(FieldError::getDefaultMessage, Comparator.nullsFirst(Comparator.naturalOrder()));
 
+    @ExceptionHandler(NegocioException.class)
+    ResponseEntity<ApiError> handleNegocio(NegocioException ex, HttpServletRequest request) {
+        ErrorNegocio error = ex.getError();
+        return respuesta(error.status(), error.name(), error.mensaje(), request.getRequestURI());
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
         return respuesta(HttpStatus.FORBIDDEN, "ACCESO_DENEGADO",
