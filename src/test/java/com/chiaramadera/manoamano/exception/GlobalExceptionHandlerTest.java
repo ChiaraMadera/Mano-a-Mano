@@ -143,7 +143,9 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/prueba/prohibido"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
-                .andExpect(jsonPath("$.error").value("ACCESO_DENEGADO"));
+                .andExpect(jsonPath("$.error").value("ACCESO_DENEGADO"))
+                .andExpect(jsonPath("$.mensaje").value("No tenés permiso para realizar esta acción"))
+                .andExpect(jsonPath("$.path").value("/prueba/prohibido"));
     }
 
     @Test

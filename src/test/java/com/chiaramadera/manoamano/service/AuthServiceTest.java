@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.chiaramadera.manoamano.dto.LoginRequest;
+import com.chiaramadera.manoamano.dto.LoginResponse;
 import com.chiaramadera.manoamano.dto.RegistroRequest;
 import com.chiaramadera.manoamano.dto.UsuarioResponse;
 import com.chiaramadera.manoamano.exception.ErrorNegocio;
@@ -16,7 +18,11 @@ import com.chiaramadera.manoamano.mapper.UsuarioMapper;
 import com.chiaramadera.manoamano.model.Rol;
 import com.chiaramadera.manoamano.model.Usuario;
 import com.chiaramadera.manoamano.repository.UsuarioRepository;
+import com.chiaramadera.manoamano.security.JwtService;
+import com.chiaramadera.manoamano.security.TokenEmitido;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,11 +42,59 @@ class AuthServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private JwtService jwtService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(usuarioRepository, passwordEncoder, new UsuarioMapper());
+        authService = new AuthService(usuarioRepository, passwordEncoder, new UsuarioMapper(), jwtService);
+    }
+
+    @Test
+    void loginConCredencialesValidasEmiteElTokenConElIdYElRol() {
+        Usuario usuario = new Usuario("Ana", "ana@mail.com", "hash", Rol.ADMIN);
+        Instant expiraEn = Instant.parse("2026-12-09T17:30:00Z");
+        when(usuarioRepository.findByEmail("ana@mail.com")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("secreta123", "hash")).thenReturn(true);
+        when(jwtService.emitir(null, Rol.ADMIN)).thenReturn(new TokenEmitido("token", expiraEn));
+
+        LoginResponse respuesta = authService.login(new LoginRequest(" Ana@Mail.com ", "secreta123"));
+
+        assertThat(respuesta).isEqualTo(new LoginResponse("token", "Bearer", expiraEn,
+                new UsuarioResponse(null, "Ana", "ana@mail.com", Rol.ADMIN)));
+    }
+
+    @Test
+    void loginConPasswordIncorrectaLanzaCredencialesInvalidasSinEmitirToken() {
+        Usuario usuario = new Usuario("Ana", "ana@mail.com", "hash", Rol.USER);
+        when(usuarioRepository.findByEmail("ana@mail.com")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("otraClave456", "hash")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("ana@mail.com", "otraClave456")))
+                .isInstanceOf(NegocioException.class)
+                .hasMessage("Email o contraseña incorrectos")
+                .extracting(ex -> ((NegocioException) ex).getError())
+                .isEqualTo(ErrorNegocio.CREDENCIALES_INVALIDAS);
+
+        verify(jwtService, never()).emitir(any(), any());
+    }
+
+    @Test
+    void loginConEmailInexistenteComparaContraUnHashFicticioYLanzaElMismoError() {
+        when(usuarioRepository.findByEmail("beto@mail.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(anyString())).thenReturn("hash-ficticio");
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("beto@mail.com", "secreta123")))
+                .isInstanceOf(NegocioException.class)
+                .hasMessage("Email o contraseña incorrectos")
+                .extracting(ex -> ((NegocioException) ex).getError())
+                .isEqualTo(ErrorNegocio.CREDENCIALES_INVALIDAS);
+
+        // Mismo costo que con un email existente: una comparación BCrypt
+        verify(passwordEncoder).matches("secreta123", "hash-ficticio");
+        verify(jwtService, never()).emitir(any(), any());
     }
 
     @Test

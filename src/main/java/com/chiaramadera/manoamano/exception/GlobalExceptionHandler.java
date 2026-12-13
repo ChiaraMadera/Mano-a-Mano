@@ -47,8 +47,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        return respuesta(HttpStatus.FORBIDDEN, "ACCESO_DENEGADO",
-                "No tenés permiso para realizar esta acción", request.getRequestURI());
+        ErrorNegocio error = ErrorNegocio.ACCESO_DENEGADO;
+        return respuesta(error.status(), error.name(), error.mensaje(), request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)

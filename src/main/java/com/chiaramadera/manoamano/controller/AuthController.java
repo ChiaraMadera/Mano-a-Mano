@@ -1,5 +1,7 @@
 package com.chiaramadera.manoamano.controller;
 
+import com.chiaramadera.manoamano.dto.LoginRequest;
+import com.chiaramadera.manoamano.dto.LoginResponse;
 import com.chiaramadera.manoamano.dto.RegistroRequest;
 import com.chiaramadera.manoamano.dto.UsuarioResponse;
 import com.chiaramadera.manoamano.service.AuthService;
@@ -25,5 +27,10 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UsuarioResponse registrar(@Valid @RequestBody RegistroRequest pedido) {
         return authService.registrar(pedido);
+    }
+
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest pedido) {
+        return authService.login(pedido);
     }
 }
