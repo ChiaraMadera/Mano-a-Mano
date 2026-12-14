@@ -77,6 +77,23 @@ class JwtPropertiesTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"PT0.5S", "PT1.5S", "PT0.001S", "PT2H0.5S"})
+    void unaExpiracionConFraccionesDeSegundoSeRechaza(String expiracion) {
+        // El claim exp del JWT solo guarda segundos enteros: expiraEn y exp tienen que coincidir
+        assertThatThrownBy(() -> new JwtProperties(base64De(32), Duration.parse(expiracion)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("JWT_EXPIRATION")
+                .hasMessageContaining("segundos enteros");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PT1S", "PT90S", "PT2H"})
+    void unaExpiracionEnSegundosEnterosEsValida(String expiracion) {
+        assertThat(new JwtProperties(base64De(32), Duration.parse(expiracion)).expiration())
+                .isEqualTo(Duration.parse(expiracion));
+    }
+
     @Test
     void elContextoNoArrancaConUnSecretoCorto() {
         contexto.withPropertyValues("app.jwt.secret=" + base64De(31), "app.jwt.expiration=PT2H")

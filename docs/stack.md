@@ -47,7 +47,7 @@ Todo lo sensible se configura por variables de entorno (RNF03):
 | --- | --- |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión a PostgreSQL |
 | `JWT_SECRET` | Firma de los tokens: Base64 de al menos 32 bytes, generado con `openssl rand -base64 32` |
-| `JWT_EXPIRATION` | Duración del token en ISO 8601; por defecto `PT2H` |
+| `JWT_EXPIRATION` | Duración del token en ISO 8601, en segundos enteros; por defecto `PT2H` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Administrador inicial |
 
 **Administrador inicial:** al arrancar, antes de que el servidor web acepte pedidos, la aplicación crea el usuario ADMIN con `ADMIN_EMAIL` y `ADMIN_PASSWORD` si todavía no existe; si existe como ADMIN, no lo modifica. Si una variable falta, la contraseña no cumple la regla del registro o el email pertenece a una cuenta que no es ADMIN, la aplicación no arranca (D12). No se usa un seed de Flyway, para no versionar una contraseña ni su hash en el repositorio.

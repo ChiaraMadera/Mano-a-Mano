@@ -70,7 +70,7 @@ Registro de las decisiones de diseño del proyecto y su motivo. Una decisión nu
 
 ## D11 — `JWT_SECRET` validado al arrancar
 
-**Decisión:** `JWT_SECRET` es un texto Base64 que decodificado tiene al menos 32 bytes, la clave mínima de HS256. Si falta, no es Base64 o es corto, la aplicación no arranca y el mensaje dice cómo generarlo (`openssl rand -base64 32`). `JWT_EXPIRATION` es una duración ISO 8601 positiva, por defecto `PT2H`.
+**Decisión:** `JWT_SECRET` es un texto Base64 que decodificado tiene al menos 32 bytes, la clave mínima de HS256. Si falta, no es Base64 o es corto, la aplicación no arranca y el mensaje dice cómo generarlo (`openssl rand -base64 32`). `JWT_EXPIRATION` es una duración ISO 8601 positiva y en segundos enteros (el claim `exp` del JWT no guarda fracciones, así que `expiraEn` y `exp` siempre coinciden), por defecto `PT2H`.
 
 **Motivo:** un secreto débil o mal cargado se detecta al desplegar y no cuando falla el primer login.
 

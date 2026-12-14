@@ -27,6 +27,11 @@ public record JwtProperties(String secret, Duration expiration) {
             throw new IllegalArgumentException("app.jwt.expiration (JWT_EXPIRATION) debe ser una duración "
                     + "positiva en ISO 8601, por ejemplo PT2H.");
         }
+        // El claim exp del JWT guarda segundos enteros: con fracciones, expiraEn y exp no coincidirían
+        if (expiration.getNano() != 0) {
+            throw new IllegalArgumentException("app.jwt.expiration (JWT_EXPIRATION) tiene que estar en segundos "
+                    + "enteros, sin fracciones de segundo; por ejemplo PT2H o PT90S.");
+        }
     }
 
     /** Clave HMAC-SHA256 para firmar y verificar los tokens. */
