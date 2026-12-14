@@ -88,6 +88,18 @@ class AuthServiceTest {
     }
 
     @Test
+    void unaPasswordDeMasDe72BytesSeRechazaAntesDeConsultarElRepositorio() {
+        // 38 caracteres y 74 bytes: pasa por el conteo de bytes, no por el atajo de longitud
+        String larga = "a1" + "ñ".repeat(36);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> authService.login(new LoginRequest("ana@mail.com", larga)))
+                .isInstanceOf(NegocioException.class)
+                .hasMessage("Email o contraseña incorrectos");
+        verify(usuarioRepository, never()).findByEmail(anyString());
+    }
+
+    @Test
     void loginConCredencialesValidasEmiteElTokenConElIdYElRol() {
         Usuario usuario = new Usuario("Ana", "ana@mail.com", "hash", Rol.ADMIN);
         Instant expiraEn = Instant.parse("2026-12-09T17:30:00Z");
