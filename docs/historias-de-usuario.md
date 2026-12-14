@@ -16,7 +16,28 @@ Escenario: Email repetido
   Dado que ya existe un usuario con el email "ana@mail.com"
   Cuando intento registrarme con ese email
   Entonces recibo 409 con el mensaje "El email ya está registrado"
+
+Escenario: Contraseña que no cumple la regla
+  Cuando envío POST /auth/register con la contraseña "abcdefgh", sin números
+  Entonces recibo 400 con el error DATOS_INVALIDOS
+  Y no se crea ningún usuario
+
+Escenario: Login exitoso
+  Dado que estoy registrado con el email "ana@mail.com" y la contraseña "secreta123"
+  Cuando envío POST /auth/login con esas credenciales
+  Entonces recibo 200 con un token de tipo Bearer, su expiración y mis datos
+
+Escenario: Credenciales incorrectas
+  Dado que estoy registrado con el email "ana@mail.com"
+  Cuando envío POST /auth/login con una contraseña incorrecta o con un email no registrado
+  Entonces recibo 401 con el mensaje "Email o contraseña incorrectos"
+
+Escenario: Ruta protegida sin token
+  Cuando envío GET /grupos sin el header Authorization
+  Entonces recibo 401 con el mensaje "Falta el token de autenticación"
 ```
+
+La contraseña necesita entre 8 y 72 caracteres, al menos una letra y un número, y como máximo 72 bytes (D07).
 
 ## HU02 — Unirse a un grupo
 
