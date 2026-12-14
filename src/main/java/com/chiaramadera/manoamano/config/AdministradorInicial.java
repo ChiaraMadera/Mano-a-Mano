@@ -21,11 +21,10 @@ import org.springframework.stereotype.Component;
  * <p>Las variables se validan al crear el bean, así la aplicación no arranca si faltan o son
  * inválidas; el mensaje nombra la variable a corregir y nunca incluye la contraseña.
  *
- * <p>El alta corre en {@link SmartInitializingSingleton#afterSingletonsInstantiated()}: cuando los
- * singletons (Flyway, JPA, repositorios) ya están listos, pero antes de que arranquen los lifecycles del
- * contexto, entre ellos el que pone al servidor web a aceptar pedidos. Así nadie puede registrarse con
- * {@code ADMIN_EMAIL} antes de que exista el admin. Si ya existe como ADMIN, no se toca; si existe con
- * otro rol, la aplicación no arranca.
+ * <p>El alta corre en {@link SmartInitializingSingleton#afterSingletonsInstantiated()}, cuando los
+ * singletons (Flyway, JPA, repositorios) ya están listos. Como el servidor web puede aceptar pedidos
+ * antes de ese callback, {@link FiltroAdministradorInicial} rechaza pedidos hasta que el alta termine.
+ * Si ya existe como ADMIN, no se toca; si existe con otro rol, la aplicación no arranca.
  */
 @Component
 @EnableConfigurationProperties(AdminProperties.class)
@@ -46,6 +45,8 @@ public class AdministradorInicial implements SmartInitializingSingleton {
 
     private final AdministradorInicialService servicio;
 
+    private volatile boolean inicializado;
+
     public AdministradorInicial(AdminProperties propiedades, Validator validator,
             AdministradorInicialService servicio) {
         validar(propiedades, validator);
@@ -55,11 +56,17 @@ public class AdministradorInicial implements SmartInitializingSingleton {
 
     @Override
     public void afterSingletonsInstantiated() {
-        if (servicio.crearSiNoExiste(propiedades.email(), propiedades.password())) {
+        boolean creado = servicio.crearSiNoExiste(propiedades.email(), propiedades.password());
+        inicializado = true;
+        if (creado) {
             log.info("Administrador inicial creado");
         } else {
             log.info("El administrador inicial ya existe; no se modifica");
         }
+    }
+
+    boolean estaInicializado() {
+        return inicializado;
     }
 
     private static void validar(AdminProperties propiedades, Validator validator) {

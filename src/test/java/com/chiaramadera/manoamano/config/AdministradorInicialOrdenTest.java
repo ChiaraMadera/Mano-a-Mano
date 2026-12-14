@@ -18,14 +18,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * S8(a): el administrador inicial existe antes de que el servidor web acepte pedidos.
+ * S8(a): el administrador inicial se crea antes de que arranquen los lifecycles del contexto.
  *
  * <p>Con un servidor real (puerto aleatorio), una sonda {@link SmartLifecycle} de la fase más baja
- * posible mira la base cuando arrancan los lifecycles, y escucha {@link WebServerInitializedEvent}.
- * El servidor web empieza a aceptar conexiones en su propio lifecycle, de una fase posterior
- * ({@code SmartLifecycle.DEFAULT_PHASE - 2048}), y recién entonces se publica el evento. Si el admin ya
- * está en la base cuando corre la sonda, se creó antes de que el servidor aceptara pedidos; con un
- * {@code ApplicationRunner}, que corre después del refresh, la sonda lo vería ausente.
+ * posible mira la base cuando arrancan los lifecycles y escucha {@link WebServerInitializedEvent}.
+ * El servidor web puede empezar a aceptar conexiones antes de esos lifecycles; {@link
+ * FiltroAdministradorInicial} rechaza pedidos hasta que el administrador haya sido creado.
  */
 @Import({TestcontainersConfiguration.class, AdministradorInicialOrdenTest.ConfiguracionSonda.class})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -41,7 +39,7 @@ class AdministradorInicialOrdenTest {
     private Sonda sonda;
 
     @Test
-    void elAdministradorYaExisteCuandoArrancanLosLifecyclesYAntesDeQueElServidorAcepte() {
+    void elAdministradorYaExisteCuandoArrancanLosLifecycles() {
         assertThat(sonda.eventos()).containsExactly(
                 "lifecycle de fase mínima: admin presente",
                 "servidor web iniciado");
