@@ -158,6 +158,20 @@ class AuthControllerLoginTest {
                 .andExpect(jsonPath("$.token").doesNotExist());
     }
 
+    @Test
+    void elLimiteDe72BytesCuentaBytesYNoCaracteresEnElLogin() throws Exception {
+        // 37 caracteres y 72 bytes: la ñ ocupa dos bytes en UTF-8
+        String exacta = "1a" + "ñ".repeat(35);
+        registrar("Ana", "ana@mail.com", exacta);
+
+        login("ana@mail.com", exacta).andExpect(status().isOk());
+        // 38 caracteres pero 74 bytes: tiene que rechazarse por bytes, no por cantidad de caracteres
+        login("ana@mail.com", exacta + "ñ")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("CREDENCIALES_INVALIDAS"))
+                .andExpect(jsonPath("$.token").doesNotExist());
+    }
+
     static Stream<Arguments> cuerposInvalidos() {
         return Stream.of(
                 Arguments.of("email en blanco", "{\"email\": \"  \", \"password\": \"secreta123\"}", "email: "),
