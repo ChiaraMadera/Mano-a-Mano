@@ -59,6 +59,35 @@ class AuthServiceTest {
     }
 
     @Test
+    void unaPasswordDeMasDe72BytesNoLlegaABcryptConUsuarioExistente() {
+        Usuario usuario = new Usuario("Ana", "ana@mail.com", "hash", Rol.USER);
+        lenient().when(usuarioRepository.findByEmail("ana@mail.com")).thenReturn(Optional.of(usuario));
+        String enorme = "a1" + "x".repeat(100_000);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> authService.login(new LoginRequest("ana@mail.com", enorme)))
+                .isInstanceOf(NegocioException.class)
+                .hasMessage("Email o contraseña incorrectos");
+        // Nunca compara la contraseña enorme; una sola comparación ficticia iguala los tiempos
+        verify(passwordEncoder, never()).matches(enorme, "hash");
+        verify(passwordEncoder, never()).matches(org.mockito.ArgumentMatchers.eq(enorme), anyString());
+        verify(passwordEncoder, times(1)).matches(anyString(), org.mockito.ArgumentMatchers.eq("hash-ficticio"));
+    }
+
+    @Test
+    void unaPasswordDeMasDe72BytesNoLlegaABcryptConEmailInexistente() {
+        lenient().when(usuarioRepository.findByEmail("beto@mail.com")).thenReturn(Optional.empty());
+        String enorme = "a1" + "x".repeat(100_000);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> authService.login(new LoginRequest("beto@mail.com", enorme)))
+                .isInstanceOf(NegocioException.class)
+                .hasMessage("Email o contraseña incorrectos");
+        verify(passwordEncoder, never()).matches(org.mockito.ArgumentMatchers.eq(enorme), anyString());
+        verify(passwordEncoder, times(1)).matches(anyString(), org.mockito.ArgumentMatchers.eq("hash-ficticio"));
+    }
+
+    @Test
     void loginConCredencialesValidasEmiteElTokenConElIdYElRol() {
         Usuario usuario = new Usuario("Ana", "ana@mail.com", "hash", Rol.ADMIN);
         Instant expiraEn = Instant.parse("2026-12-09T17:30:00Z");

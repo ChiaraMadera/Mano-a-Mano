@@ -144,6 +144,20 @@ class AuthControllerLoginTest {
                 .andExpect(jsonPath("$.token").doesNotExist());
     }
 
+    @Test
+    void unaPasswordDe72BytesConUnSufijoNoAutentica() throws Exception {
+        // BCrypt solo mira los primeros 72 bytes: el sufijo no puede abrir la cuenta
+        String exacta = "a1" + "b".repeat(70);
+        registrar("Ana", "ana@mail.com", exacta);
+
+        login("ana@mail.com", exacta).andExpect(status().isOk());
+        login("ana@mail.com", exacta + "cualquier-sufijo")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("CREDENCIALES_INVALIDAS"))
+                .andExpect(jsonPath("$.mensaje").value("Email o contraseña incorrectos"))
+                .andExpect(jsonPath("$.token").doesNotExist());
+    }
+
     static Stream<Arguments> cuerposInvalidos() {
         return Stream.of(
                 Arguments.of("email en blanco", "{\"email\": \"  \", \"password\": \"secreta123\"}", "email: "),

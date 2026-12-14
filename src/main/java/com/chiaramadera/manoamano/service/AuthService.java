@@ -12,6 +12,8 @@ import com.chiaramadera.manoamano.model.Usuario;
 import com.chiaramadera.manoamano.repository.UsuarioRepository;
 import com.chiaramadera.manoamano.security.JwtService;
 import com.chiaramadera.manoamano.security.TokenEmitido;
+import com.chiaramadera.manoamano.validation.MaximoBytesValidator;
+import com.chiaramadera.manoamano.validation.PasswordSegura;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,13 @@ public class AuthService {
     // Sin @Transactional: la búsqueda termina y libera la conexión antes de la comparación BCrypt,
     // que es lenta a propósito y no debe retener una conexión del pool.
     public LoginResponse login(LoginRequest pedido) {
+        // BCrypt solo compara los primeros 72 bytes: una contraseña más larga podría entrar con el prefijo
+        // de la real, y una enorme gasta CPU y memoria. Ninguna registrada supera el límite, así que se
+        // rechaza sin llegar a BCrypt, con una comparación ficticia para no cambiar el tiempo de respuesta.
+        if (MaximoBytesValidator.superaBytes(pedido.password(), PasswordSegura.MAXIMO_BYTES)) {
+            passwordEncoder.matches(PASSWORD_FICTICIA, hashFicticio);
+            throw new NegocioException(ErrorNegocio.CREDENCIALES_INVALIDAS);
+        }
         Usuario usuario = usuarioRepository.findByEmail(Usuario.normalizarEmail(pedido.email())).orElse(null);
         if (usuario == null) {
             // Compara igual contra un hash BCrypt para que el tiempo de respuesta no revele si el email existe

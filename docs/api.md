@@ -69,7 +69,7 @@ El email se normaliza igual que en el registro. Responde `200` con el token, su 
 
 El token es un JWT firmado con HS256: `sub` es el id del usuario y el claim `rol` su rol. Dura lo que indique `JWT_EXPIRATION` (por defecto 2 horas). Se envía en el header `Authorization: Bearer <token>`.
 
-Un email inexistente o una contraseña incorrecta devuelven `401 CREDENCIALES_INVALIDAS` con el mismo mensaje, para no revelar qué emails están registrados. Un email o una contraseña en blanco devuelven `400 DATOS_INVALIDOS`.
+Un email inexistente o una contraseña incorrecta devuelven `401 CREDENCIALES_INVALIDAS` con el mismo mensaje, para no revelar qué emails están registrados. Una contraseña de más de 72 bytes también devuelve ese `401` sin llegar a compararse: BCrypt solo mira los primeros 72 bytes, así que la real con un sufijo no puede abrir la cuenta, y una contraseña enorme no consume CPU ni memoria. Un email o una contraseña en blanco devuelven `400 DATOS_INVALIDOS`.
 
 ### Crear un grupo
 
