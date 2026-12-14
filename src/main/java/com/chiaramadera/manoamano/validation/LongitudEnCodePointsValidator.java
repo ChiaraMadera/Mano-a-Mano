@@ -7,7 +7,7 @@ import jakarta.validation.ConstraintValidatorContext;
  * Regla de largo de {@link PasswordSegura}: cuenta code points, no unidades UTF-16 como {@code @Size}.
  * {@code null} se considera válido; lo rechaza {@code @NotBlank}.
  */
-public class PasswordSeguraValidator implements ConstraintValidator<PasswordSegura, String> {
+public class LongitudEnCodePointsValidator implements ConstraintValidator<PasswordSegura, String> {
 
     @Override
     public boolean isValid(String valor, ConstraintValidatorContext contexto) {

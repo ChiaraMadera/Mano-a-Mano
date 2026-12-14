@@ -1,4 +1,4 @@
-package com.chiaramadera.manoamano.dto;
+package com.chiaramadera.manoamano.validation;
 
 import jakarta.validation.Constraint;
 import jakarta.validation.Payload;

@@ -3,11 +3,11 @@ package com.chiaramadera.manoamano.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 
 import com.chiaramadera.manoamano.service.AdministradorInicialService;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +22,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 /**
@@ -50,8 +51,9 @@ class AdministradorInicialValidacionTest {
                     assertThat(propiedades.password()).isEqualTo(PASSWORD_VALIDA);
                     // Nunca exponer la contraseña en logs
                     assertThat(propiedades.toString()).doesNotContain(PASSWORD_VALIDA).contains(EMAIL_VALIDO);
-                    // Validar no crea nada: el alta ocurre recién cuando corre el ApplicationRunner
-                    verifyNoInteractions(ctx.getBean(AdministradorInicialService.class));
+                    // S8(a): el alta corre durante el refresh del contexto, antes de iniciar el servidor web
+                    verify(ctx.getBean(AdministradorInicialService.class))
+                            .crearSiNoExiste(EMAIL_VALIDO, PASSWORD_VALIDA);
                 });
     }
 
@@ -105,6 +107,32 @@ class AdministradorInicialValidacionTest {
         });
     }
 
+    /** S8(e): el valor con espacios llega al binding; la normalización lo deja vacío. */
+    @Test
+    void unAdminEmailEnBlancoEsObligatorio() {
+        conPropiedades("   ", PASSWORD_VALIDA).run(ctx -> {
+            assertThat(ctx).hasFailed();
+            assertThat(ctx.getStartupFailure()).rootCause()
+                    .hasMessage("No se puede crear el administrador inicial. "
+                            + "Corregí ADMIN_EMAIL (app.admin.email): es obligatorio.");
+        });
+    }
+
+    /**
+     * S8(e): ocho espacios cumplen el largo, así que solo fallan "obligatoria" y "letra y número". Si el
+     * valor llegara recortado (vacío), también fallaría el largo.
+     */
+    @Test
+    void unaAdminPasswordEnBlancoLlegaConSusEspaciosYEsObligatoria() {
+        conPropiedades(EMAIL_VALIDO, "        ").run(ctx -> {
+            assertThat(ctx).hasFailed();
+            assertThat(ctx.getStartupFailure()).rootCause()
+                    .hasMessageContaining("Corregí ADMIN_PASSWORD (app.admin.password): "
+                            + "debe tener al menos una letra y un número, es obligatoria.")
+                    .message().doesNotContain("debe tener entre 8 y 72 caracteres");
+        });
+    }
+
     @Test
     void unaAdminPasswordDebilExplicaLaRegla() {
         conPropiedades(EMAIL_VALIDO, "789456").run(ctx -> assertThat(mensajes(ctx.getStartupFailure()))
@@ -135,15 +163,20 @@ class AdministradorInicialValidacionTest {
         assertThat(salida.getAll()).contains("ADMIN_PASSWORD").doesNotContain("clavedebil");
     }
 
+    /**
+     * Carga las propiedades con un {@link MapPropertySource} y no con {@code withPropertyValues}, que
+     * recorta los espacios: así los valores "en blanco" llegan tal cual al binding (S8(e)).
+     */
     private ApplicationContextRunner conPropiedades(String email, String password) {
-        List<String> propiedades = new ArrayList<>();
+        Map<String, Object> propiedades = new HashMap<>();
         if (email != null) {
-            propiedades.add("app.admin.email=" + email);
+            propiedades.put("app.admin.email", email);
         }
         if (password != null) {
-            propiedades.add("app.admin.password=" + password);
+            propiedades.put("app.admin.password", password);
         }
-        return contexto.withPropertyValues(propiedades.toArray(String[]::new));
+        return contexto.withInitializer(ctx -> ctx.getEnvironment().getPropertySources()
+                .addFirst(new MapPropertySource("admin-de-prueba", propiedades)));
     }
 
     /** Mensajes de toda la cadena de causas, para verificar que ninguno muestre la contraseña. */

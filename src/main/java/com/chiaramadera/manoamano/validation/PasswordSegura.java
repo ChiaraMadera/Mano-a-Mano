@@ -1,6 +1,5 @@
 package com.chiaramadera.manoamano.validation;
 
-import com.chiaramadera.manoamano.dto.MaximoBytes;
 import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
 import jakarta.validation.constraints.NotBlank;
@@ -23,6 +22,10 @@ import java.lang.annotation.Target;
  * </ul>
  *
  * Cada regla incumplida se informa por separado. Ningún mensaje incluye el valor validado.
+ *
+ * <p>El validador propio de la anotación, {@link LongitudEnCodePointsValidator}, solo controla el largo
+ * en code points: {@link #message()} se usa únicamente para esa regla, y las restricciones compuestas
+ * ({@code @NotBlank}, {@code @Pattern}, {@link MaximoBytes}) conservan sus propios mensajes.
  */
 @NotBlank(message = "es obligatoria")
 @Pattern(regexp = "(?=.*\\p{L})(?=.*\\d).*", flags = Pattern.Flag.DOTALL,
@@ -30,7 +33,7 @@ import java.lang.annotation.Target;
 @MaximoBytes(PasswordSegura.MAXIMO_BYTES)
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
-@Constraint(validatedBy = PasswordSeguraValidator.class)
+@Constraint(validatedBy = LongitudEnCodePointsValidator.class)
 public @interface PasswordSegura {
 
     int MINIMO_CARACTERES = 8;
@@ -40,7 +43,7 @@ public @interface PasswordSegura {
     /** BCrypt solo usa los primeros 72 bytes de la contraseña. */
     int MAXIMO_BYTES = 72;
 
-    /** Mensaje de la regla de largo; las demás reglas tienen el suyo. */
+    /** Mensaje de la regla de largo en code points; las restricciones compuestas tienen el suyo. */
     String message() default "debe tener entre " + MINIMO_CARACTERES + " y " + MAXIMO_CARACTERES + " caracteres";
 
     Class<?>[] groups() default {};

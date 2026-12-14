@@ -143,7 +143,7 @@ Todos los errores devuelven el mismo formato, generado por un `@RestControllerAd
 }
 ```
 
-Las rutas públicas (`/auth/**`, Swagger UI y `/v3/api-docs/**`) ignoran un header `Authorization` inválido en vez de responder 401. En una ruta protegida, un header que no empieza con `Bearer ` cuenta como falta de token.
+Las rutas públicas (`/auth/**`, Swagger UI, `/v3/api-docs/**` y `/error`) ignoran un header `Authorization` inválido en vez de responder 401. En una ruta protegida, un header que no empieza con `Bearer ` cuenta como falta de token.
 
 ### Catálogo de errores de negocio
 

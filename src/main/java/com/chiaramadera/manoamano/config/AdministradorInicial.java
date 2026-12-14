@@ -11,21 +11,25 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Crea el administrador inicial al arrancar (S5, D05).
+ * Crea el administrador inicial al arrancar (S5, S8, D05, D12).
  *
  * <p>Las variables se validan al crear el bean, así la aplicación no arranca si faltan o son
- * inválidas; el mensaje nombra la variable a corregir y nunca incluye la contraseña. El alta ocurre
- * cuando el contexto ya está listo: si el email ya existe, el usuario no se toca.
+ * inválidas; el mensaje nombra la variable a corregir y nunca incluye la contraseña.
+ *
+ * <p>El alta corre en {@link SmartInitializingSingleton#afterSingletonsInstantiated()}: cuando los
+ * singletons (Flyway, JPA, repositorios) ya están listos, pero antes de que arranquen los lifecycles del
+ * contexto, entre ellos el que pone al servidor web a aceptar pedidos. Así nadie puede registrarse con
+ * {@code ADMIN_EMAIL} antes de que exista el admin. Si ya existe como ADMIN, no se toca; si existe con
+ * otro rol, la aplicación no arranca.
  */
 @Component
 @EnableConfigurationProperties(AdminProperties.class)
-public class AdministradorInicial implements ApplicationRunner {
+public class AdministradorInicial implements SmartInitializingSingleton {
 
     private static final Logger log = LoggerFactory.getLogger(AdministradorInicial.class);
 
@@ -50,7 +54,7 @@ public class AdministradorInicial implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments argumentos) {
+    public void afterSingletonsInstantiated() {
         if (servicio.crearSiNoExiste(propiedades.email(), propiedades.password())) {
             log.info("Administrador inicial creado");
         } else {

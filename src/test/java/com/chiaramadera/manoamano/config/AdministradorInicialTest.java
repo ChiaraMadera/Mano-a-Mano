@@ -1,6 +1,7 @@
 package com.chiaramadera.manoamano.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -30,7 +30,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * S5 (D05): el administrador inicial se crea al arrancar contra PostgreSQL con Testcontainers.
+ * S5 y S8(a) (D05, D12): el administrador inicial se crea al arrancar contra PostgreSQL con Testcontainers.
+ * Los tests 3 a 5 vuelven a invocar el callback de arranque ({@code afterSingletonsInstantiated}).
  * Las propiedades propias fuerzan un contexto (y una base) nuevos, así el primer test ve el
  * estado que dejó el arranque.
  */
@@ -102,10 +103,10 @@ class AdministradorInicialTest {
 
     @Test
     @Order(3)
-    void volverACorrerConElAdministradorExistenteNoLoModifica() throws Exception {
+    void volverACorrerConElAdministradorExistenteNoLoModifica() {
         Usuario antes = usuarioRepository.findByEmail(EMAIL).orElseThrow();
 
-        administradorInicial.run(new DefaultApplicationArguments());
+        administradorInicial.afterSingletonsInstantiated();
 
         assertThat(usuarioRepository.count()).isEqualTo(1);
         Usuario despues = usuarioRepository.findByEmail(EMAIL).orElseThrow();
@@ -116,12 +117,17 @@ class AdministradorInicialTest {
 
     @Test
     @Order(4)
-    void unUsuarioExistenteConEseEmailNoSeToca() throws Exception {
+    void unUsuarioUserConEseEmailImpideElArranqueYNoSeToca() {
         usuarioRepository.deleteAll();
         Usuario existente = usuarioRepository.save(
                 new Usuario("Ana", EMAIL, passwordEncoder.encode("OtraClave999"), Rol.USER));
 
-        administradorInicial.run(new DefaultApplicationArguments());
+        assertThatThrownBy(administradorInicial::afterSingletonsInstantiated)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ya existe una cuenta con ADMIN_EMAIL")
+                .hasMessageContaining("rol USER")
+                .hasMessageContaining("Usá otro ADMIN_EMAIL o corregí esa cuenta")
+                .message().doesNotContain(PASSWORD);
 
         assertThat(usuarioRepository.count()).isEqualTo(1);
         Usuario actual = usuarioRepository.findById(existente.getId()).orElseThrow();
@@ -134,10 +140,10 @@ class AdministradorInicialTest {
 
     @Test
     @Order(5)
-    void siNoExisteVuelveACrearlo() throws Exception {
+    void siNoExisteVuelveACrearlo() {
         usuarioRepository.deleteAll();
 
-        administradorInicial.run(new DefaultApplicationArguments());
+        administradorInicial.afterSingletonsInstantiated();
 
         Usuario admin = usuarioRepository.findByEmail(EMAIL).orElseThrow();
         assertThat(admin.getRol()).isEqualTo(Rol.ADMIN);

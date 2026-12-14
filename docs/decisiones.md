@@ -76,9 +76,9 @@ Registro de las decisiones de diseño del proyecto y su motivo. Una decisión nu
 
 ## D12 — El administrador inicial falla rápido
 
-**Decisión:** si `ADMIN_EMAIL` o `ADMIN_PASSWORD` faltan, el email no es válido o la contraseña no cumple D07, la aplicación no arranca y el mensaje nombra la variable a corregir, sin mostrar la contraseña. Si ya existe un usuario con ese email, no se toca: ni su contraseña ni su rol. Si otra instancia lo crea al mismo tiempo, la violación de `uk_usuario_email` se toma como "ya existe".
+**Decisión:** si `ADMIN_EMAIL` o `ADMIN_PASSWORD` faltan, el email no es válido o la contraseña no cumple D07, la aplicación no arranca y el mensaje nombra la variable a corregir, sin mostrar la contraseña. El administrador se crea antes de que el servidor web acepte pedidos (al terminar de crear los beans, no en un `ApplicationRunner`), así nadie puede registrarse con `ADMIN_EMAIL` en la ventana de arranque. Si ya existe un ADMIN con ese email, no se toca: ni su contraseña ni su rol. Si existe una cuenta con ese email y otro rol, la aplicación no arranca y el mensaje dice que esa cuenta existe con rol USER y que hay que usar otro `ADMIN_EMAIL` o corregir la cuenta. Si otra instancia crea el email al mismo tiempo, la violación de `uk_usuario_email` hace releer la cuenta y aplicar la misma regla.
 
-**Motivo:** un administrador con una contraseña débil, o una API arrancada sin administrador, se descubre tarde. Las variables se validan al crear el bean y no con `@Validated`, porque el reporte de Spring Boot de una propiedad inválida muestra el valor rechazado.
+**Motivo:** un administrador con una contraseña débil, o una API arrancada sin administrador, se descubre tarde. Antes, una cuenta USER con `ADMIN_EMAIL` dejaba la API sin administrador y sin aviso. Las variables se validan al crear el bean y no con `@Validated`, porque el reporte de Spring Boot de una propiedad inválida muestra el valor rechazado.
 
 ## D13 — `UsuarioDetailsService` solo para quitar el usuario en memoria
 
